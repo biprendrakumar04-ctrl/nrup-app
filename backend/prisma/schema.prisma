@@ -1,0 +1,136 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  ORDO
+  AHAP
+  TEST_JUMPER
+}
+
+enum SystemStatus {
+  OK
+  SERVICE
+  FAILED
+}
+
+enum ServiceStatus {
+  SERVICEABLE
+  UNSERVICEABLE
+}
+
+enum JumpProfileMode {
+  RIPCORD_MAIN
+  BOC
+  DOBSL
+  DROGUE_BOC
+  DROGUE_SL
+}
+
+enum DayNightMode {
+  DAY
+  NIGHT
+}
+
+enum RecordStatus {
+  SUCCESS
+  INCIDENT
+  ABORTED
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+}
+
+model User {
+  id                String         @id @default(uuid())
+  email             String         @unique
+  passwordHash      String
+  fullName          String
+  role              Role
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  inspectedSystems  JumpSystem[]   @relation("InspectedBy")
+  jumpRecords       JumpRecord[]   @relation("JumperRecords")
+  supervisedRecords JumpRecord[]   @relation("OrdoRecords")
+  auditLogs         AuditLog[]
+  liveSessions      LiveSession[]
+}
+
+model JumpSystem {
+  id              String        @id @default(uuid())
+  serialNumber    String        @unique
+  name            String
+  manualStatus    SystemStatus  @default(OK)
+  ripcordStatus   SystemStatus  @default(OK)
+  controlStatus   SystemStatus  @default(OK)
+  aadStatus       SystemStatus  @default(OK)
+  overallStatus   ServiceStatus @default(SERVICEABLE)
+  lastInspectedAt DateTime?
+  inspectedById   String?
+  inspectedBy     User?         @relation("InspectedBy", fields: [inspectedById], references: [id])
+  jumpRecords     JumpRecord[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model JumpProfile {
+  id              String          @id @default(uuid())
+  name            String          @unique
+  mode            JumpProfileMode
+  exitAltitude    Int
+  openingAltitude Int
+  speedAc         Int
+  dayNight        DayNightMode
+  o2Jump          Boolean         @default(false)
+  loadJump        Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  jumpRecords     JumpRecord[]
+}
+
+model JumpRecord {
+  id            String       @id @default(uuid())
+  jumperId      String
+  jumper        User         @relation("JumperRecords", fields: [jumperId], references: [id])
+  systemId      String
+  system        JumpSystem   @relation(fields: [systemId], references: [id])
+  profileId     String
+  profile       JumpProfile  @relation(fields: [profileId], references: [id])
+  ordoId        String
+  ordo          User         @relation("OrdoRecords", fields: [ordoId], references: [id])
+  status        RecordStatus @default(SUCCESS)
+  notes         String?
+  jumpDate      DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+  liveSessionId String?
+  liveSession   LiveSession? @relation(fields: [liveSessionId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  details   String
+  ipAddress String?
+  createdAt DateTime @default(now())
+}
+
+model LiveSession {
+  id          String        @id @default(uuid())
+  title       String
+  status      SessionStatus @default(ACTIVE)
+  startedAt   DateTime      @default(now())
+  endedAt     DateTime?
+  ordoId      String
+  ordo        User          @relation(fields: [ordoId], references: [id])
+  jumpRecords JumpRecord[]
+  createdAt   DateTime      @default(now())
+}
